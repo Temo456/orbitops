@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <title>OrbitOps · 智能运维助手</title>
+ <link rel="icon" href="./mark.svg">
+ <link rel="stylesheet" href="./style.css">
+ <script defer src="./icons.js"></script>
+ <script defer src="./upload.js"></script>
+ <script defer src="./app.js"></script>
+</head>
+<body>
+ <div id="shade"></div>
+ <aside id="sidebar">
+  <div class="brand"><img src="./mark.svg" width="38" height="38" alt="">OrbitOps</div>
+  <button id="new" class="primary" title="新建对话 Ctrl + K"><i data-icon="plus"></i>新建对话<kbd>Ctrl K</kbd></button>
+  <nav>
+   <button data-open="host"><i data-icon="monitor"></i>主机概览</button>
+   <button data-open="upload"><i data-icon="upload"></i>文件上传</button>
+   <button data-open="audit"><i data-icon="history"></i>操作记录</button>
+   <button data-open="settings"><i data-icon="settings"></i>模型配置</button>
+  </nav>
+  <div class="recentHead">最近对话<button class="icon" id="search" title="搜索对话" aria-label="搜索对话"><i data-icon="search" data-size="17"></i></button></div>
+  <input type="search" id="filter" placeholder="搜索当前会话" hidden aria-label="搜索当前会话">
+  <div id="recent"></div>
+  <button class="help" data-open="help"><i data-icon="help"></i>使用帮助</button>
+  <div class="profile">
+   <span class="avatar"><i data-icon="person" data-size="18"></i></span>
+   <button id="account">主机登录</button>
+   <button id="logout" class="icon" title="退出登录" aria-label="退出登录" hidden><i data-icon="logout" data-size="18"></i></button>
+  </div>
+ </aside>
+ <main>
+  <header>
+   <button class="icon" id="toggle" title="切换侧栏" aria-label="切换侧栏"><i data-icon="panel" data-size="21"></i></button>
+   <b></b><strong>运维对话</strong>
+   <span class="demo" id="demo" hidden>模拟环境</span>
+   <button id="host" data-open="host"><i data-icon="server" data-size="17"></i><span id="hostname">登录主机</span><span class="dot" hidden></span><i data-icon="down" data-size="15"></i></button>
+  </header>
+  <div class="workspace" id="workspace">
+   <section id="conversation" role="log" aria-live="polite" hidden></section>
+   <div class="center">
+    <section class="hero">
+     <img src="./assistant.svg" alt="" width="212" height="134">
+     <h1>你好，我是 <span>OrbitOps</span></h1>
+     <p>用自然语言管理你的 Linux 服务器</p>
+    </section>
+    <form id="composer">
+     <textarea id="prompt" rows="2" autocomplete="off" maxlength="6000" aria-label="运维指令" placeholder="输入运维指令，例如：帮我查看 Docker 运行状态…"></textarea>
+     <div class="tools">
+      <button type="button" id="model" data-open="settings"><i data-icon="cpu" data-size="17"></i><span>内置指令</span><i data-icon="down" data-size="14"></i></button>
+      <button type="button" id="commandMode" aria-pressed="false" title="切换手动命令模式，也可用 /cmd 执行一条命令"><i data-icon="terminal" data-size="16"></i>命令</button>
+      <button type="button" id="upload" data-open="upload" title="上传文件到服务器" aria-label="上传文件到服务器"><i data-icon="upload" data-size="16"></i><span>上传</span></button>
+      <div class="notice"><i data-icon="shield" data-size="16"></i><span>变更需确认</span></div>
+      <button class="primary" id="send" aria-label="发送" title="发送 (Enter)"><i data-icon="up" data-size="23"></i></button>
+     </div>
+     <div id="commandHint" hidden></div>
+    </form>
+    <section class="shortcuts" aria-label="快捷操作">
+     <button data-query="查看 Docker 运行状态"><i data-icon="docker" data-size="24"></i><strong>Docker 状态</strong><small>查看容器运行情况</small></button>
+     <button data-query="帮我做一次系统体检，检查负载、内存和磁盘"><i data-icon="activity" data-size="21"></i><strong>系统体检</strong><small>检查主机资源使用情况</small></button>
+     <button data-query="查看系统服务列表"><i data-icon="terminal" data-size="21"></i><strong>服务管理</strong><small>查看系统服务列表</small></button>
+     <button data-query="查看正在监听的端口"><i data-icon="network" data-size="21"></i><strong>端口检查</strong><small>查看端口监听情况</small></button>
+    </section>
+   </div>
+   <footer>Enter 发送<span>·</span>Shift + Enter 换行</footer>
+  </div>
+ </main>
+ <dialog id="modal"><div class="modalTop"><h2></h2><button class="icon close" title="关闭" aria-label="关闭"><i data-icon="close"></i></button></div><div id="content"></div></dialog>
+ <div id="toast" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "nginx-check": {
+    "title": "检查 Nginx 配置文件",
+    "argv": ["/usr/sbin/nginx", "-t"]
+  }
+}
