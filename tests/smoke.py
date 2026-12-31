@@ -31,6 +31,21 @@ class FakeModel(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+def open_setting(page, selector):
+    page.locator("#settingsToggle").click()
+    menu = page.locator("#settingsMenu")
+    menu.locator(selector).click()
+    menu.wait_for(state="hidden")
+
+
+def fits_viewport(locator):
+    assert locator.evaluate("""el => {
+        const box = el.getBoundingClientRect();
+        return box.left >= 0 && box.right <= innerWidth &&
+               box.top >= 0 && box.bottom <= innerHeight;
+    }""")
+
+
 def check(page, url, token, shots, model):
     page.set_default_timeout(5000)
     errors = []
@@ -58,8 +73,38 @@ def check(page, url, token, shots, model):
     page.locator("#login .primary").click()
     page.locator("#inspect").wait_for()
     page.locator(".close").click()
+    assert not page.locator("#sidebar").count()
+    assert not page.locator("#settingsMenu").is_visible()
     page.screenshot(path=shots / "desktop.png")
-    page.locator("nav [data-open=upload]").click()
+    open_setting(page, "[data-open=host]")
+    page.locator("#inspect").wait_for()
+    page.locator(".close").click()
+    prompt = page.locator("#prompt")
+    suggestions = page.locator("#suggestions")
+    prompt.fill("/")
+    suggestions.wait_for()
+    prompt.press("ArrowDown")
+    prompt.press("ArrowUp")
+    page.screenshot(path=shots / "commands.png")
+    for width, height in [(320, 568), (812, 375)]:
+        page.set_viewport_size({"width": width, "height": height})
+        fits_viewport(suggestions)
+        fits_viewport(page.locator("#send"))
+        fits_viewport(page.locator("#settingsToggle"))
+        assert page.locator("#settingsToggle").evaluate("el=>el.scrollHeight<=el.clientHeight")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    prompt.press("Escape")
+    suggestions.wait_for(state="hidden")
+    prompt.fill("/dock")
+    prompt.press("Tab")
+    assert prompt.input_value().strip() == "/docker"
+    prompt.fill("/help")
+    prompt.press("Enter")
+    page.locator("#modal").wait_for()
+    assert "使用帮助" in page.locator("#modal").inner_text()
+    page.locator(".close").click()
+    assert not prompt.input_value()
+    open_setting(page, "[data-open=upload]")
     sample = {"name": "巡检报告.txt", "mimeType": "text/plain", "buffer": b"upload-private-42"}
     page.locator("#uploadFiles").set_input_files([sample, {"name": "data.bin", "mimeType": "application/octet-stream", "buffer": bytes(range(256)) * 512}])
     page.locator("#uploadDir").fill("reports/daily")
@@ -71,6 +116,17 @@ def check(page, url, token, shots, model):
     page.set_viewport_size({"width": 390, "height": 844})
     page.screenshot(path=shots / "mobile.png")
     assert not page.evaluate('document.body.scrollWidth>innerWidth')
+    fits_viewport(prompt)
+    fits_viewport(page.locator("#send"))
+    page.locator("#settingsToggle").click()
+    menu = page.locator("#settingsMenu")
+    menu.wait_for()
+    fits_viewport(menu)
+    for view in ("host", "settings", "history", "upload", "audit", "help"):
+        assert menu.locator(f"[data-open={view}]").is_visible()
+    page.screenshot(path=shots / "mobile-settings.png")
+    page.keyboard.press("Escape")
+    menu.wait_for(state="hidden")
     page.locator("#composer").evaluate("""element=>{
         const data=new DataTransfer();
         data.items.add(new File(['second'], '巡检报告.txt'));
@@ -90,6 +146,20 @@ def check(page, url, token, shots, model):
     page.get_by_text("Docker 容器", exact=True).wait_for()
     assert "postgres" in page.locator("pre").last.inner_text()
     page.screenshot(path=shots / "mobilechat.png")
+    assert not page.evaluate('document.body.scrollWidth>innerWidth')
+    prompt.press("ArrowUp")
+    assert "docker" in prompt.input_value().lower()
+    prompt.press("ArrowDown")
+    assert prompt.input_value() == ""
+    prompt.press("Control+k")
+    page.locator("#conversation").wait_for(state="hidden")
+    open_setting(page, "[data-open=history]")
+    page.locator("#filter").fill("no-such-thread")
+    assert not page.locator("#recent [data-thread]:visible").count()
+    page.locator("#filter").fill("docker")
+    page.locator("#recent [data-thread]").first.click()
+    page.locator("#modal").wait_for(state="hidden")
+    assert "postgres" in page.locator("pre").last.inner_text()
     page.set_viewport_size({"width": 1280, "height": 800})
 
     def ask(q):
@@ -111,14 +181,18 @@ def check(page, url, token, shots, model):
     page.locator("#send:enabled").wait_for()
     assert "8080/tcp" in page.locator("pre").last.inner_text()
     page.screenshot(path=shots / "chat.png")
-    page.locator("nav [data-open=audit]").click()
+    open_setting(page, "[data-open=audit]")
     page.locator(".auditRow").first.wait_for()
     assert "ufw allow" in page.locator("#content").inner_text()
     assert "巡检报告.txt" in page.locator("#content").inner_text()
     assert "upload-private-42" not in page.locator("#content").inner_text()
     page.locator(".close").click()
-    page.locator("#new").click()
-    page.locator("nav [data-open=settings]").click()
+    open_setting(page, "#new")
+    ask("/docker")
+    assert "postgres" in page.locator("pre").last.inner_text()
+    ask("/new")
+    page.locator("#conversation").wait_for(state="hidden")
+    open_setting(page, "[data-open=settings]")
     page.screenshot(path=shots / "model.png")
     page.locator("#base").fill(f"http://127.0.0.1:{model.server_port}/v1")
     page.locator("#name").fill("local-test")
@@ -132,6 +206,9 @@ def check(page, url, token, shots, model):
     ask("/cmd printf 'manual-only-42' | head")
     assert "manual-only-42" in page.locator("pre").last.inner_text()
     assert not page.locator("[data-approve]").count()
+    prompt.press("ArrowUp")
+    assert prompt.input_value().startswith("/cmd printf")
+    prompt.press("ArrowDown")
     page.locator("#commandMode").click()
     assert page.locator("#commandHint").is_visible()
     ask("rm -rf -- /tmp/orbitops-demo-manual-only-42")
@@ -160,10 +237,11 @@ def check(page, url, token, shots, model):
     page.locator("pre").last.wait_for()
     page.reload()
     page.locator("pre").last.wait_for()
-    page.locator("#logout").click()
+    open_setting(page, "#logout")
     page.locator("#leave").click()
-    page.locator("#logout").wait_for(state="hidden")
-    assert not page.locator(".thread").count()
+    page.locator("#modal").wait_for(state="hidden")
+    page.locator("#conversation").wait_for(state="hidden")
+    assert not page.evaluate("Object.keys(sessionStorage).some(k => k.startsWith('orbitHistory'))")
     assert not errors, errors
     print("Browser smoke test passed.")
 

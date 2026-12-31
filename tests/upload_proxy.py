@@ -50,7 +50,8 @@ class Gateway(BaseHTTPRequestHandler):
 
 
 def upload(page, source):
-    page.locator("nav [data-open=upload]").click()
+    page.locator("#settingsToggle").click()
+    page.locator("#settingsMenu [data-open=upload]").click()
     page.locator("#uploadFiles").set_input_files(source)
     page.locator("#uploadStart").click()
     page.locator("#uploadStatus").wait_for(timeout=90_000)

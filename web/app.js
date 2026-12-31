@@ -31,7 +31,7 @@ function persist(){
 function clearSession(){
  session='';state=null;threads=[];current=null;manualMode=false;
  for(const key of ['orbitSession','orbitHistory','orbitCurrent'])sessionStorage.removeItem(storageKey(key));
- promptBox.value='';renderState();render();
+ historyIndex=-1;promptBox.value='';resizePrompt();renderState();render();
 }
 function unexpectedResponse(label,status,what){
  let hint='请核对 Nginx 的 location 和 proxy_pass，确保页面和接口转发至同一个 OrbitOps 服务。';
@@ -71,6 +71,7 @@ async function api(path,body={}){
  return out;
 }
 function openModal(title,symbol,html,wide=false){
+ toggleSettings(false);hideSuggestions();
  lastView++;
  modal.classList.toggle('wide',wide);
  $('.modalTop h2').innerHTML=icon(symbol,21)+esc(title);
@@ -78,18 +79,18 @@ function openModal(title,symbol,html,wide=false){
  if(!modal.open)modal.showModal();
  return lastView;
 }
-function closeModal(){cancelUploads();modal.close();pane.replaceChildren();afterLogin=null;lastView++}
+function closeModal(){cancelUploads();modal.close();pane.replaceChildren();afterLogin=null;lastView++;if(!mobile())promptBox.focus()}
 function inlineMessage(node,text,ok=false){
  if(!node)return;
  node.hidden=false;node.textContent=text;node.className=ok?'success':'error';
 }
 function renderState(){
  $('#demo').hidden=!state?.demo;
- $('#hostname').textContent=state?.host.name||'登录主机';
+ $('#hostname').textContent=state?state.host.user+'@'+state.host.name:'登录主机';
  $('.dot').hidden=!state;
- $('#account').textContent=state?.host.user||'主机登录';
  $('#logout').hidden=!state;
- $('#model span').textContent=state?.model.enabled?state.model.model:'内置指令';
+ $('#modelName').textContent=state?.model.enabled?state.model.model:'内置指令';
+ $('#modelName').title=$('#modelName').textContent;
 }
 async function refresh(){
  state=await api('state');renderState();
@@ -214,9 +215,10 @@ async function audit(){
 function help(){
  const tasks=Object.entries(state?.tasks||{});
  openModal('使用帮助','help',`<div class="helpList">
+  <h3>快捷操作</h3><p>输入 / 查看命令，使用 ↑ ↓ 选择，Tab 补全，Enter 执行，Esc 收起。输入框为空时，↑ ↓ 可以找回本次对话的输入。Ctrl + K 新建对话。右上角「设置」可查找最近对话和操作记录。</p>
   <h3>开始对话</h3><p>使用服务运行账户和对应数据目录执行 /usr/local/bin/orbitops -show-token 获取登录令牌。登录后可直接使用内置指令，也可以在「模型配置」里接入内网模型进行多轮对话。</p>
   <h3>服务管理</h3><p>在服务器终端通过 systemd 管理 OrbitOps。重启后请重新登录。</p><code>sudo systemctl status orbitops\nsudo systemctl start orbitops\nsudo systemctl stop orbitops\nsudo systemctl restart orbitops</code>
-  <h3>上传文件</h3><p>点击「上传」或把文件拖到对话输入框。选择文件，按需填写子目录，再点击「开始上传」。上传后可复制服务器上的完整路径。文件不会自动运行，也不会随对话发给模型。</p>
+  <h3>上传文件</h3><p>点击回形针或把文件拖到输入框，也可以输入 /upload。选择文件，按需填写子目录，再点击「开始上传」。上传后可复制服务器上的完整路径。文件不会自动运行，也不会随对话发给模型。</p>
   <h3>常用指令</h3>
   <code>查看 Docker 运行状态\n查看容器 web 日志\n启动容器 worker\n查看 nginx 服务状态\n重启 nginx\n查看异常服务\n查看进程\n查看监听端口\n放行 8080/tcp 端口\n撤销放行 8080/tcp 端口</code>
   <h3>手动命令</h3><p>点击输入框下方的「命令」切换模式，再点一次返回对话。也可在对话中输入 /cmd df -h。每次从 / 开始，限时 30 秒，支持管道和多行脚本。普通命令直接运行，识别到删除、格式化等风险时需输入「确认执行」并点击按钮。风险检测可能漏判，请先核对命令。命令原文会被记录，请勿输入密钥。手动命令和输出不会发给模型。</p>
@@ -226,26 +228,111 @@ function help(){
   <h3>对话与记录</h3><p>最近对话仅保存在当前标签页。退出登录后清空。操作记录保存在主机的 audit.jsonl 中，包含命令和执行状态。</p>
  </div>`);
 }
+const settingsToggle=$('#settingsToggle'),settingsMenu=$('#settingsMenu');
+const suggestions=$('#suggestions');
+let selected=0,matches=[],historyIndex=-1;
+function toggleSettings(open){
+ settingsMenu.hidden=!open;
+ settingsToggle.setAttribute('aria-expanded',String(open));
+ if(open)hideSuggestions();
+}
 function openView(name){
- document.body.classList.remove('expanded');
+ toggleSettings(false);
  if(name==='help'){help();return}
- authorized(({settings:options,host:overview,audit,upload:openUpload})[name]);
+ authorized(({settings:options,host:overview,audit,upload:openUpload,history:recentThreads})[name]);
 }
 
-function renderSide(){
- const filter=$('#filter').value.trim().toLowerCase();
- const visible=threads.filter(t=>t.title.toLowerCase().includes(filter));
- $('#recent').innerHTML=visible.map(t=>`<div class="thread ${t===current?'active':''}">
-  <button data-thread="${t.id}" title="${esc(t.title)}">${icon('chat',16)}<span>${esc(t.title)}</span></button>
-  <button class="icon" title="删除对话" aria-label="删除对话" data-delete="${t.id}">${icon('trash',15)}</button>
- </div>`).join('')||'<p class="emptySide">'+(filter?'没有匹配的对话':'暂无历史对话')+'</p>';
+function recentThreads(){
+ openModal('最近对话','history','<input type="search" id="filter" placeholder="按标题搜索" aria-label="搜索最近对话"><div id="recent"></div>');
+ const filter=$('#filter'),recent=$('#recent');
+ function draw(){
+  const pattern=filter.value.trim().toLowerCase();
+  const visible=threads.filter(t=>t.title.toLowerCase().includes(pattern));
+  recent.innerHTML=visible.map(t=>`<div class="thread ${t===current?'active':''}">
+   <button data-thread="${esc(t.id)}" title="${esc(t.title)}">${icon('chat',16)}<span>${esc(t.title)}</span></button>
+   <button class="icon" title="删除对话" aria-label="删除对话" data-delete="${esc(t.id)}">${icon('trash',15)}</button>
+  </div>`).join('')||'<p class="empty">'+(pattern?'没有匹配的对话':'暂无历史对话')+'</p>';
+ }
+ filter.oninput=draw;draw();
+ if(!mobile())filter.focus();
+ recent.onclick=e=>{
+  const t=e.target.closest('button');if(!t||busy)return;
+  const item=threads.find(i=>i.id===(t.dataset.thread||t.dataset.delete));
+  if(!item)return;
+  if(t.dataset.thread){closeModal();changeThread(item);return}
+  openModal('删除对话','trash','<p>从当前标签页删除「'+esc(item.title)+'」？</p><div class="actions"><button class="btn" id="cancel">取消</button><button class="btn primary" id="delete">删除</button></div>');
+  $('#cancel').onclick=recentThreads;
+  $('#delete').onclick=()=>{
+   threads=threads.filter(t=>t!==item);
+   if(current===item)changeThread(null);else persist();
+   recentThreads();
+  };
+ };
+}
+
+const commands=[
+ ['docker','Docker 状态',()=>submit('查看 Docker 运行状态')],
+ ['check','系统体检',()=>submit('帮我做一次系统体检，检查负载、内存和磁盘')],
+ ['services','服务列表',()=>submit('查看系统服务列表')],
+ ['ports','监听端口',()=>submit('查看正在监听的端口')],
+ ['cmd','单次命令',()=>{
+  promptBox.value='/cmd ';renderMode();promptBox.focus();
+ }],
+ ['new','新建对话',()=>changeThread(null)],
+ ['history','最近对话',()=>openView('history')],
+ ['upload','文件上传',()=>openView('upload')],
+ ['host','主机概览',()=>openView('host')],
+ ['audit','操作记录',()=>openView('audit')],
+ ['model','模型配置',()=>openView('settings')],
+ ['help','使用帮助',()=>help()]
+];
+function hideSuggestions(){
+ suggestions.hidden=true;matches=[];selected=0;
+ promptBox.removeAttribute('aria-activedescendant');
+}
+function highlight(i){
+ selected=(i+matches.length)%matches.length;
+ const options=Array.from(suggestions.children);
+ options.forEach((el,n)=>el.setAttribute('aria-selected',String(n===selected)));
+ promptBox.setAttribute('aria-activedescendant',options[selected].id);
+ options[selected].scrollIntoView({block:'nearest'});
+}
+function suggest(){
+ hideSuggestions();
+ const raw=promptBox.value;
+ if(manualMode||!/^\/[a-z]*$/i.test(raw))return;
+ const prefix=raw.slice(1).toLowerCase();
+ matches=commands.filter(([id])=>id.startsWith(prefix));
+ if(!matches.length)return;
+ suggestions.innerHTML=matches.map(([id,title],i)=>`<button role="option" id="opt-${id}" data-index="${i}" type="button" tabindex="-1"><code>/${id}</code><span>${title}</span>${icon('enter',15)}</button>`).join('');
+ suggestions.hidden=false;suggestions.scrollTop=0;
+ highlight(0);
+}
+function runShortcut(command){
+ if(busy){showToast('正在执行，请稍候');return}
+ hideSuggestions();historyIndex=-1;promptBox.value='';resizePrompt();renderMode();
+ command[2]();
+}
+function setMode(manual){
+ manualMode=manual;historyIndex=-1;hideSuggestions();renderMode();promptBox.focus();
+}
+function recall(direction){
+ if(historyIndex===-1&&(promptBox.value||direction<0))return false;
+ const lines=(current?.messages||[]).filter(a=>a.me&&(!manualMode||a.manual)).reverse();
+ if(!lines.length)return false;
+ historyIndex=Math.max(-1,Math.min(lines.length-1,historyIndex+direction));
+ const item=lines[historyIndex];
+ promptBox.value=item?(item.manual&&!manualMode?'/cmd ':'')+item.text:'';
+ resizePrompt();renderMode();
+ promptBox.setSelectionRange(promptBox.value.length,promptBox.value.length);
+ return true;
 }
 function resultCard(r){
  return `<div class="result">
-  <div class="resultHead"><button data-fold>${icon('down',15)}${esc(r.title)}</button>
+  <div class="resultHead"><button data-fold aria-expanded="true">${icon('down',15)}${esc(r.title)}</button>
    <small>${r.ms} ms</small><span class="tag ${r.ok?'good':'bad'}">${r.ok?'成功':'失败'}</span>
    <button class="icon" title="复制输出" aria-label="复制输出" data-copy>${icon('copy',16)}</button></div>
-  <pre><span>$ ${esc(r.command)}</span>\n${esc(r.output)}</pre></div>`;
+  <pre tabindex="0"><span>$ ${esc(r.command)}</span>\n${esc(r.output)}</pre></div>`;
 }
 function confirmCard(a){
  const expired=Date.parse(a.until)<=Date.now();
@@ -262,42 +349,48 @@ function confirmCard(a){
 function renderMode(){
  const active=manualMode||/^\s*\/cmd(?:\s|$)/.test(promptBox.value);
  $('#commandMode').setAttribute('aria-pressed',String(manualMode));
- $('#composer').classList.toggle('manual',active);
+ $('#chatMode').setAttribute('aria-pressed',String(!manualMode));
+ $('#sigil').textContent=active?'$':'❯';
+ $('#modelName').hidden=active;
+ $('#workspace').classList.toggle('manual',active);
  $('#commandHint').hidden=!active;
  if(active){
   const who=state?.host.user?'以 '+state.host.user+' 身份执行':'直接执行';
   $('#commandHint').textContent=state?.demo?'模拟环境只记录命令，不会操作真实主机。':'普通命令'+who+'，原文会写入操作记录。请勿输入密码或密钥。';
  }
- $('.notice span').textContent=active?'敏感命令需确认':'变更需确认';
  promptBox.spellcheck=!active;
- promptBox.placeholder=manualMode?'输入 Linux 命令，例如 df -h':current?'继续输入运维指令…':'输入运维指令，例如：帮我查看 Docker 运行状态…';
+ promptBox.placeholder=manualMode?'输入 Linux 命令，例如 df -h':current?'继续输入，或按 / 查看快捷命令':'输入运维指令，或按 / 查看快捷命令';
 }
 function render(){
- renderSide();
  const list=current?.messages||[];
  $('#workspace').classList.toggle('running',!!list.length);
  renderMode();
  logBox.hidden=!list.length;
  $('#send').disabled=busy;
- $('#send').innerHTML=busy?'<i class="spin"></i>':icon('up',23);
+ $('#send').innerHTML=busy?'<i class="spin"></i>':icon('enter',19);
  if(!state){logBox.innerHTML='';return}
- const avatar='<img src="./assistant.svg" class="robot" alt="">';
- logBox.innerHTML=list.map(a=>a.me?`<div class="bubble me"><span>${esc(a.text)}</span></div>`:`
-  <div class="bubble">${avatar}<div class="answer"><strong>OrbitOps</strong>
+ logBox.innerHTML=list.map(a=>a.me?`<div class="line me${a.manual?' shell':''}"><b aria-hidden="true">${a.manual?'$':'❯'}</b><span>${esc(a.text)}</span></div>`:`
+  <div class="line response"><b aria-hidden="true">◆</b><div class="answer">
   ${a.error?'<div class="error">'+esc(a.text)+'</div>':'<p>'+esc(a.text)+'</p>'}
   ${a.plan?confirmCard(a):''}${(a.results||[]).map(resultCard).join('')}
   ${a.note?'<div class="analysis"><strong>模型解读</strong><p>'+esc(a.note)+'</p></div>':''}
-  </div></div>`).join('')+(busy?`<div class="bubble">${avatar}<div class="waiting"><i class="spin"></i>正在处理请求…</div></div>`:'');
+  </div></div>`).join('')+(busy?'<div class="waiting"><i class="spin"></i>正在处理请求…</div>':'');
  const tail=logBox.lastElementChild;
  if(tail)logBox.scrollTop=Math.min(tail.offsetTop-20,logBox.scrollHeight);
 }
 function changeThread(t){
  if(busy){showToast('正在执行，请稍候');return}
- current=t;manualMode=false;promptBox.value='';resizePrompt();persist();render();
- document.body.classList.remove('expanded');promptBox.focus();
+ historyIndex=-1;hideSuggestions();current=t;manualMode=false;promptBox.value='';resizePrompt();persist();render();
+ toggleSettings(false);promptBox.focus();
 }
 function sendPrompt(){
  const raw=promptBox.value;
+ if(!manualMode){
+  const exact=commands.find(([name])=>'/'+name===raw.trim().toLowerCase());
+  const shortcut=matches[selected]||exact;
+  if(shortcut){runShortcut(shortcut);return}
+ }
+ historyIndex=-1;hideSuggestions();
  const prefix=raw.match(/^\s*\/cmd(?:\s|$)/);
  if(prefix&&!raw.slice(prefix[0].length).trim()){showToast('请在 /cmd 后输入命令');return}
  submit(prefix?raw.slice(prefix[0].length):raw,manualMode||!!prefix);
@@ -315,7 +408,7 @@ async function submit(raw,manual=false){
   content:(a.text+' '+(a.done||'')+' '+(state.model.analyze&&a.modelBase===state.model.base?a.note||'':'')).trim().slice(0,800)
  }));
  target.messages.push({me:true,text:q,manual});
- promptBox.value='';resizePrompt();busy=true;persist();render();
+ historyIndex=-1;hideSuggestions();promptBox.value='';resizePrompt();busy=true;persist();render();
  const modelBase=state.model.base;
  try{
   const out=manual?await api('command',{command:q}):await api('chat',{message:q,history});
@@ -341,20 +434,33 @@ async function confirmPlan(id,approve,phrase){
  }finally{busy=false;persist();render()}
 }
 function resizePrompt(){
- promptBox.rows=Math.min(6,Math.max(current?1:2,promptBox.value.split('\n').length+Math.floor(promptBox.value.length/46)));
+ promptBox.style.height='auto';
+ promptBox.style.height=promptBox.scrollHeight+'px';
 }
 function bind(){
  bindUploadDrop();
- $$('[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.icon,i.dataset.size||20));
- $$('[data-query]').forEach(b=>{
-  b.insertAdjacentHTML('beforeend',icon('arrow',16));
-  b.onclick=()=>submit(b.dataset.query);
- });
+ $$('[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.icon,i.dataset.size||17));
+ $$('[data-slash]').forEach(b=>b.onclick=()=>commands.find(([id])=>id===b.dataset.slash)[2]());
  $$('[data-open]').forEach(b=>b.onclick=()=>openView(b.dataset.open));
- $('#toggle').onclick=()=>document.body.classList.toggle(mobile()?'expanded':'folded');
- $('#shade').onclick=()=>document.body.classList.remove('expanded');
+ settingsToggle.onclick=()=>toggleSettings(settingsMenu.hidden);
+ settingsToggle.onkeydown=e=>{
+  if(e.key==='ArrowDown'){e.preventDefault();toggleSettings(true);$('#new').focus()}
+ };
+ settingsMenu.onkeydown=e=>{
+  if(!['ArrowUp','ArrowDown'].includes(e.key))return;
+  e.preventDefault();
+  const items=$$('#settingsMenu button:not([hidden])');
+  items[(items.indexOf(document.activeElement)+(e.key==='ArrowUp'?-1:1)+items.length)%items.length].focus();
+ };
+ document.addEventListener('pointerdown',e=>{
+  if(!e.target.closest('.settings'))toggleSettings(false);
+  if(!e.target.closest('#composer'))hideSuggestions();
+ });
+ document.addEventListener('focusin',e=>{
+  if(!e.target.closest('.settings'))toggleSettings(false);
+  if(!e.target.closest('#composer'))hideSuggestions();
+ });
  $('#new').onclick=()=>changeThread(null);
- $('#account').onclick=()=>openView('host');
  $('#logout').onclick=async()=>{
   if(busy){showToast('请等待当前操作结束');return}
   openModal('退出登录','logout','<p>退出后将清空本标签页的最近对话。主机上的操作记录会保留。</p><div class="actions"><button class="btn" id="stay">取消</button><button class="btn primary" id="leave">退出登录</button></div>');
@@ -364,22 +470,10 @@ function bind(){
    clearSession();closeModal();
   };
  };
- $('#search').onclick=()=>{
-  const f=$('#filter');f.hidden=!f.hidden;f.value='';if(!f.hidden)f.focus();renderSide();
- };
- $('#filter').oninput=renderSide;
- $('#recent').onclick=e=>{
-  const t=e.target.closest('button');if(!t||busy)return;
-  if(t.dataset.thread)changeThread(threads.find(i=>i.id===t.dataset.thread));
-  if(t.dataset.delete){
-   const item=threads.find(i=>i.id===t.dataset.delete);
-   openModal('删除对话','trash','<p>从当前标签页删除「'+esc(item.title)+'」？</p><div class="actions"><button class="btn" id="cancel">取消</button><button class="btn primary" id="delete">删除</button></div>');
-   $('#cancel').onclick=closeModal;
-   $('#delete').onclick=()=>{
-    closeModal();threads=threads.filter(t=>t!==item);
-    if(current===item)changeThread(null);else{persist();renderSide()}
-   };
-  }
+ suggestions.onmousedown=e=>e.preventDefault();
+ suggestions.onclick=e=>{
+  const choice=e.target.closest('[data-index]');
+  if(choice&&matches.length)runShortcut(matches[+choice.dataset.index]);
  };
  logBox.oninput=e=>{
   if(e.target.matches('[data-phrase]'))e.target.closest('.confirm').querySelector('[data-approve]').disabled=e.target.value!=='确认执行';
@@ -407,13 +501,29 @@ function bind(){
  modal.onclick=e=>{if(e.target===modal&&!e.target.matches(':hover'))closeModal()};
  document.addEventListener('keydown',e=>{
   if(!modal.open&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();changeThread(null)}
-  if(e.key==='Escape')document.body.classList.remove('expanded');
+  if(e.key==='Escape'&&!modal.open){
+   if(!settingsMenu.hidden){toggleSettings(false);settingsToggle.focus()}
+   hideSuggestions();
+  }
  });
- $('#commandMode').onclick=()=>{manualMode=!manualMode;renderMode();promptBox.focus()};
+ $('#commandMode').onclick=()=>setMode(!manualMode);
+ $('#chatMode').onclick=()=>setMode(false);
  $('#composer').onsubmit=e=>{e.preventDefault();sendPrompt()};
- promptBox.oninput=()=>{resizePrompt();renderMode()};
+ promptBox.oninput=()=>{historyIndex=-1;resizePrompt();renderMode();suggest()};
+ window.addEventListener('resize',resizePrompt);
  promptBox.onkeydown=e=>{
-  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();sendPrompt()}
+  if(e.isComposing||e.keyCode===229||e.shiftKey||e.altKey)return;
+  const direction=e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0;
+  if(matches.length){
+   if(direction){e.preventDefault();highlight(selected-direction);return}
+   if(e.key==='Tab'){
+    e.preventDefault();
+    const id=matches[selected][0];
+    promptBox.value='/'+id+(id==='cmd'?' ':'');
+    hideSuggestions();resizePrompt();renderMode();return;
+   }
+  }else if(direction&&recall(direction)){e.preventDefault();return}
+  if(e.key==='Enter'){e.preventDefault();sendPrompt()}
  };
 }
 async function start(){
@@ -422,5 +532,6 @@ async function start(){
   try{await refresh()}catch(err){showToast(err.message)}
  }
  resizePrompt();render();
+ if(!mobile()&&!modal.open)promptBox.focus();
 }
 start();

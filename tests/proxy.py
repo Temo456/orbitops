@@ -26,7 +26,10 @@ def exercise(page, origin, token):
     page.on("request", lambda req: logins.append(req.url) if req.url.endswith("/login") else None)
     for path in ["/", "/orbitops/"]:
         page.goto(origin + path)
-        assert page.locator(".hero img").evaluate("el => el.naturalWidth") > 0
+        assert page.locator("#settingsToggle").is_visible()
+        assert page.evaluate("""() => Array.from(document.styleSheets).some(
+            s => s.href === new URL('./style.css', location.href).href && s.cssRules.length > 0
+        )""")
         page.locator("#host").click()
         page.locator("#diagnose").click()
         page.locator("#failure.success").wait_for()
@@ -68,9 +71,11 @@ def exercise(page, origin, token):
         page.get_by_text("Docker 容器", exact=True).wait_for()
         page.reload()
         page.locator("pre").last.wait_for()
-        page.locator("#logout").click()
+        page.locator("#settingsToggle").click()
+        page.locator("#settingsMenu #logout").click()
         page.locator("#leave").click()
-        page.locator("#logout").wait_for(state="hidden")
+        page.locator("#modal").wait_for(state="hidden")
+        page.locator("#conversation").wait_for(state="hidden")
         print("OK: browser login, state, chat, reload and logout at", path)
     assert not errors, errors
 
