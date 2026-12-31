@@ -31,9 +31,23 @@ class FakeModel(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def open_setting(page, selector):
+def open_settings_menu(page):
     page.locator("#settingsToggle").click()
     menu = page.locator("#settingsMenu")
+    menu.wait_for()
+    fits_viewport(menu)
+    # Playwright can scroll off-screen buttons into view before clicking.
+    assert menu.evaluate("""el => {
+        const items = [...el.querySelectorAll('button:not([hidden])')];
+        return el.scrollWidth <= el.clientWidth && items.every((item, i) =>
+            item.scrollWidth <= item.clientWidth &&
+            (!i || item.offsetTop >= items[i-1].offsetTop + items[i-1].offsetHeight));
+    }"""), "Settings must form one column without horizontal scrolling"
+    return menu
+
+
+def open_setting(page, selector):
+    menu = open_settings_menu(page)
     menu.locator(selector).click()
     menu.wait_for(state="hidden")
 
@@ -118,10 +132,7 @@ def check(page, url, token, shots, model):
     assert not page.evaluate('document.body.scrollWidth>innerWidth')
     fits_viewport(prompt)
     fits_viewport(page.locator("#send"))
-    page.locator("#settingsToggle").click()
-    menu = page.locator("#settingsMenu")
-    menu.wait_for()
-    fits_viewport(menu)
+    menu = open_settings_menu(page)
     for view in ("host", "settings", "history", "upload", "audit", "help"):
         assert menu.locator(f"[data-open={view}]").is_visible()
     page.screenshot(path=shots / "mobile-settings.png")
