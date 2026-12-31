@@ -6,6 +6,7 @@
  <meta name="theme-color" content="#101113">
  <title>OrbitOps · 运维终端</title>
  <link rel="icon" href="./mark.svg">
+ <script src="./theme.js"></script>
  <link rel="stylesheet" href="./style.css">
  <script defer src="./icons.js"></script>
  <script defer src="./upload.js"></script>
@@ -27,6 +28,7 @@
     <button data-open="audit"><i data-icon="book"></i>操作记录</button>
     <button id="model" data-open="settings"><i data-icon="cpu"></i>模型配置</button>
     <hr>
+    <button id="themeToggle" type="button" role="switch" aria-checked="false"><i data-icon="sun"></i>浅色模式<span aria-hidden="true"></span></button>
     <button data-open="help"><i data-icon="help"></i>使用帮助</button>
     <button id="logout" hidden><i data-icon="logout"></i>退出登录</button>
    </nav>
@@ -35,7 +37,7 @@
  <main id="workspace">
   <section id="conversation" role="log" aria-label="终端输出" aria-live="polite" hidden></section>
   <div class="center">
-   <h1><img src="./assistant.svg" alt="OrbitOps"></h1>
+   <h1><svg role="img" aria-label="OrbitOps" viewBox="0 0 73 12"><use href="./assistant.svg#wordmark"/></svg></h1>
    <form id="composer">
     <div class="entry">
      <span id="sigil" aria-hidden="true">❯</span>

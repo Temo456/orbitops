@@ -29,7 +29,7 @@ import (
 	"time"
 )
 
-//go:embed web/index.html web/style.css web/icons.js web/app.js web/upload.js web/assistant.svg web/mark.svg
+//go:embed web/index.html web/style.css web/theme.js web/icons.js web/app.js web/upload.js web/assistant.svg web/mark.svg
 var ui embed.FS
 
 const sessionLife = 12 * time.Hour

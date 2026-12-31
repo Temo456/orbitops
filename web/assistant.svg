@@ -9,9 +9,11 @@
    M51 2h6v1h1v5h-1v1h-4v2h-2zm2 2v3h3V4z
    M61 2h6v2h-5v1h4v1h1v2h-1v1h-6V7h5V6h-4V5h-1V3h1z"/>
  </defs>
- <use href="#orbit" y=".65" fill="#72767e"/>
- <use href="#ops" y=".65" fill="#2d866e"/>
- <use href="#orbit" fill="#ebedef"/>
- <use href="#ops" fill="#76e5bb"/>
- <path d="M69 7h4v2h-4z" fill="#76e5bb"/>
+ <g id="wordmark" fill-rule="evenodd">
+  <use href="#orbit" y=".65" fill="var(--logo-depth,#72767e)"/>
+  <use href="#ops" y=".65" fill="var(--logo-accent-depth,#2d866e)"/>
+  <use href="#orbit" fill="var(--logo-ink,#ebedef)"/>
+  <use href="#ops" fill="var(--green,#76e5bb)"/>
+  <path d="M69 7h4v2h-4z" fill="var(--green,#76e5bb)"/>
+ </g>
 </svg>

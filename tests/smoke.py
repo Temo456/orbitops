@@ -60,6 +60,29 @@ def fits_viewport(locator):
     }""")
 
 
+def check_theme(page, shots):
+    def scheme():
+        return page.evaluate("getComputedStyle(document.documentElement).colorScheme")
+
+    assert scheme() == "dark"
+    menu = open_settings_menu(page)
+    switch = menu.locator('#themeToggle[role="switch"]')
+    assert switch.get_attribute("aria-checked") == "false"
+    switch.click()
+    assert menu.is_visible() and scheme() == "light"
+    page.keyboard.press("Escape")
+    menu.wait_for(state="hidden")
+    page.reload()
+    assert scheme() == "light"
+    page.screenshot(path=shots / "light.png")
+    open_settings_menu(page)
+    assert switch.get_attribute("aria-checked") == "true"
+    switch.press("Space")
+    assert scheme() == "dark" and switch.get_attribute("aria-checked") == "false"
+    page.locator("#prompt").click()
+    menu.wait_for(state="hidden")
+
+
 def check(page, url, token, shots, model):
     page.set_default_timeout(5000)
     errors = []
@@ -82,6 +105,7 @@ def check(page, url, token, shots, model):
         assert not page.evaluate("window.isSecureContext")
     else:
         page.goto(url)
+    check_theme(page, shots)
     page.locator("#host").click()
     page.locator("#token").fill(token)
     page.locator("#login .primary").click()
