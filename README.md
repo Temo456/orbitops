@@ -6,6 +6,18 @@ Self-hosted Linux operations console with a Chinese chat interface, optional loc
 
 ![OrbitOps 单栏终端和快捷操作](docs/preview.png)
 
+## 一键安装到 Linux
+
+从 [GitHub Actions](https://github.com/Temo456/orbitops/actions/workflows/ci.yml) 选择主分支最近一次成功的构建，下载并解压 `orbitops-linux-installer`。将其中的 `orbitops-install.run` 复制到使用 systemd 的 Linux 主机，在文件所在目录执行一条命令。
+
+```sh
+sudo sh ./orbitops-install.run
+```
+
+安装包离线运行，自动识别 x86_64 和 ARM64。首次安装会启动服务并设置开机自启，默认只监听 [本机地址](http://127.0.0.1:17650/)。按终端提示在主机查看登录令牌。登录后可以使用服务账户的权限执行命令，请只向可信管理员开放。
+
+升级时再次运行同一条命令即可。已运行相同版本时跳过重启。不同版本会先备份，再替换程序并启动服务，保留原有配置和数据。更多选项见[安装与升级说明](docs/operations.md#离线安装与升级)。
+
 ## 先在模拟环境试用
 
 安装 Go 1.25 或更新版本后，克隆项目并启动演示。
@@ -87,7 +99,7 @@ python3 build.py
 cd dist && sha256sum -c SHA256SUMS
 ```
 
-`build.py` 需要 Python 3.9 或更高版本，生成 Linux amd64 和 arm64 压缩包。更多测试方法见[贡献指南](CONTRIBUTING.md)。
+`build.py` 需要 Python 3.9 或更高版本，生成 Linux amd64 和 arm64 压缩包、单文件安装包 `dist/orbitops-install.run` 和校验清单。更多测试方法见[贡献指南](CONTRIBUTING.md)。
 
 ## 许可证
 

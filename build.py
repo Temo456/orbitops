@@ -1,4 +1,4 @@
-"""Build two standalone Linux archives. Requires Go >= 1.25 and Python >= 3.9."""
+"""Build Linux archives and an offline installer with Go >= 1.25 and Python >= 3.9."""
 import gzip
 import hashlib
 import io
@@ -7,6 +7,8 @@ from pathlib import Path
 import subprocess
 import tarfile
 import tempfile
+
+from bundle import build_installer
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
@@ -53,4 +55,5 @@ def build(arch):
 if __name__ == "__main__":
     DIST.mkdir(exist_ok=True)
     sums = "".join(build(arch) for arch in ["amd64", "arm64"])
+    sums += build_installer(DIST / "orbitops-install.run", port=17650)
     (DIST / "SHA256SUMS").write_bytes(sums.encode("ascii"))

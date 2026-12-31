@@ -1,5 +1,23 @@
 # 部署与使用指南
 
+## 离线安装与升级
+
+在使用 systemd 的 Linux 主机上运行 `sudo sh ./orbitops-install.run`。安装包需要 Bash、tar、gzip、sha256sum、cmp、flock 和常用系统工具，无需联网。安装完成后由 systemd 直接运行二进制文件。请从可信构建获取安装包，传输后可用随附的 `sha256sum -c SHA256SUMS` 校验。
+
+| 用途 | 命令 |
+| --- | --- |
+| 校验内置文件，不安装 | `sh ./orbitops-install.run --check` |
+| 查看参数或许可证 | `sh ./orbitops-install.run --help` 或 `sh ./orbitops-install.run --licenses` |
+| 首次安装或保留配置升级 | `sudo sh ./orbitops-install.run` |
+| 首次安装时指定服务账户和数据目录 | `sudo sh ./orbitops-install.run --user ops --data /home/ops/.orbitops` |
+| 首次安装时监听所有 IPv4 网卡 | `sudo sh ./orbitops-install.run --remote` |
+
+首次安装默认使用调用 sudo 的账户和该账户的 `~/.orbitops`。直接以 root 身份安装时默认以 root 运行。安装程序启用开机自启并检查服务进程，若已安装 curl 还会检查本机健康接口。安装器会提示查看登录令牌的命令，令牌本身不会显示在安装日志中。
+
+升级时省略所有首次安装参数。安装器会备份旧程序至 `/var/backups/orbitops/`，保留原有配置和开机自启设置。它会启动或重启服务，检查运行中的程序与安装文件是否一致，失败时尝试恢复旧程序。同版本已正常运行时跳过重启。备份只包含程序，请另行备份运维数据。
+
+若在 OrbitOps 自身的「命令」模式中更新，请使用可信安装包。服务账户为 root 时可执行 `sh /实际路径/安装包.run --background`。安装器将更新交给独立的 systemd 任务，避免服务重启中断安装。按输出中的任务名查看日志，确认升级完成后刷新并重新登录。普通账户请通过主机终端使用 sudo 升级。
+
 ## 运行账户与登录
 
 OrbitOps 管理运行它的那台 Linux 主机。一个实例面向一位可信管理员，所有指令都使用服务进程的系统权限。普通命令可能立即执行，审计与二次确认不能代替系统权限控制。请勿向不可信用户共享浏览器会话或登录令牌。

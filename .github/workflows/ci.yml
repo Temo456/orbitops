@@ -32,3 +32,20 @@ jobs:
           python3 build.py
           cd dist
           sha256sum -c SHA256SUMS
+      - name: Test offline installer with systemd
+        env:
+          ORBITOPS_TEST_RUNNER: ${{ runner.environment }}
+        run: bash tests/installer.sh
+      - name: Prepare single-file installer and its checksum
+        working-directory: dist
+        run: |
+          mkdir installer
+          cp orbitops-install.run installer/
+          cp orbitops-install.run.sha256 installer/SHA256SUMS
+          cd installer
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbitops-linux-installer
+          path: dist/installer/
+          if-no-files-found: error

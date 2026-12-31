@@ -13,6 +13,8 @@ __pycache__/
 *.log
 *.part
 *.tar.gz
+*.run
+*.run.sha256
 *.zip
 token
 model.json
