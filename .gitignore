@@ -1,4 +1,5 @@
 /dist/
+/.local/
 /orbitops
 /orbitops.exe
 /.orbitops/
@@ -23,6 +24,7 @@ audit.jsonl
 uploads/
 *.local.conf
 /deploy/*
+!/deploy/embed.go
 !/deploy/LICENSE-mvdan-sh.txt
 !/deploy/model.example.json
 !/deploy/nginx-orbitops.conf

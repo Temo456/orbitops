@@ -9,7 +9,7 @@ if [[ ${GITHUB_ACTIONS:-} != true || ${ORBITOPS_TEST_RUNNER:-} != github-hosted 
     exit 1
 fi
 
-pkg=dist/orbitops-install.run
+pkg=dist/public/orbitops-install.run
 binary=/usr/local/bin/orbitops
 unit=/etc/systemd/system/orbitops.service
 guard=/run/systemd/system/orbitops.service.d

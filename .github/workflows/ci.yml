@@ -30,14 +30,15 @@ jobs:
       - name: Build Linux packages and verify checksums
         run: |
           python3 build.py
-          cd dist
+          python3 tests/profiles.py
+          cd dist/public
           sha256sum -c SHA256SUMS
       - name: Test offline installer with systemd
         env:
           ORBITOPS_TEST_RUNNER: ${{ runner.environment }}
         run: bash tests/installer.sh
       - name: Prepare single-file installer and its checksum
-        working-directory: dist
+        working-directory: dist/public
         run: |
           mkdir installer
           cp orbitops-install.run installer/
@@ -47,5 +48,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: orbitops-linux-installer
-          path: dist/installer/
+          path: dist/public/installer/
           if-no-files-found: error

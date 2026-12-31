@@ -6,6 +6,8 @@ Self-hosted Linux operations console with a Chinese chat interface, optional loc
 
 ![OrbitOps 单栏终端和快捷操作](docs/preview.png)
 
+[查看浅色模式](docs/preview-light.png)
+
 ## 一键安装到 Linux
 
 从 [GitHub Actions](https://github.com/Temo456/orbitops/actions/workflows/ci.yml) 选择主分支最近一次成功的构建，下载并解压 `orbitops-linux-installer`。将其中的 `orbitops-install.run` 复制到使用 systemd 的 Linux 主机，在文件所在目录执行一条命令。
@@ -96,10 +98,10 @@ sudo systemctl restart orbitops
 go test ./...
 go vet ./...
 python3 build.py
-cd dist && sha256sum -c SHA256SUMS
+cd dist/public && sha256sum -c SHA256SUMS
 ```
 
-`build.py` 需要 Python 3.9 或更高版本，生成 Linux amd64 和 arm64 压缩包、单文件安装包 `dist/orbitops-install.run` 和校验清单。更多测试方法见[贡献指南](CONTRIBUTING.md)。
+`build.py` 需要 Python 3.9 或更高版本。默认生成 `dist/public/orbitops-install.run`、两种架构的压缩包和校验清单。使用自有代理配置时，在同一个项目中[指定部署配置](CONTRIBUTING.md#构建指定部署配置)，各配置的产物分目录保存。
 
 ## 许可证
 
